@@ -7,7 +7,110 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Windows leg in CI.** The `lint-type-test` job was `runs-on: ubuntu-latest`
+  only, so Windows-specific breakage was invisible — even though Windows is the
+  primary development platform for this project, and `pytest` was in fact **red on
+  Windows** the whole time (see the H-infinity fix below, which this leg is what
+  would have caught). The matrix gains an `os` axis: Linux keeps the full
+  `3.10 / 3.11 / 3.12` sweep and Windows is added via `include:` on a **single**
+  interpreter (`3.12`) rather than the full 2x3 cross-product. Rationale: the
+  *platform* is the axis that was missing, one pinned interpreter is enough to
+  cover it, Windows runners bill at 2x Linux minutes, and 3.12 resolves the
+  newest numpy/scipy wheels — the combination most likely to surface a
+  platform-specific numerical or typing regression. Every `run:` step is now
+  pinned to `shell: bash` on both platforms, because PowerShell (the Windows
+  default) does not abort a multi-line script on the first non-zero exit and
+  would silently swallow a failing `pip install`.
+
+  *Note:* adding a matrix axis renames the jobs (`lint-type-test (3.12)` ->
+  `lint-type-test (ubuntu-latest, 3.12)`). `master` has no branch protection and
+  no required status checks, so the rename breaks nothing.
+
 ### Fixed
+
+- **`tests/test_hinf_minmax.py::test_minmax_recovers_gare_oracle_tight` failed on
+  Windows while passing on Linux** — same seed, same config, `p_rel = 1.35e-02`
+  against a `5e-03` tolerance, reproducible bit-for-bit on each platform. The
+  tolerance was **not** loosened; it was never the problem.
+
+  *Root cause:* `hinf_minmax_train` ran a **constant-step-size Adam for a fixed
+  8000 iterations with no convergence criterion**, so the min-max game **converged
+  and then un-converged**. Substituting the adversary's output
+  `w = L(P)e + delta(e)` into the shared HJI residual collapses it to
+
+      rho(e) = e^T GARE(P) e  -  gamma^2 ||delta(e)||^2
+
+  which shows the critic has enough freedom to **absorb any adversary error
+  `delta`** (it just moves `P` until the two terms cancel) instead of penalizing
+  it. The adversary's own restoring gradient is proportional to `gamma^2 delta`
+  and so *vanishes exactly as it becomes accurate* — but Adam's update is
+  gradient-**normalized** (`m / sqrt(v)`), so a vanishing gradient does **not**
+  produce a vanishing step. The adversary kept taking `O(adv_lr)` steps driven by
+  pure minibatch noise, diffused away from `L* e`, and dragged the critic off
+  `P*` with it.
+
+  *Measured* (seed 0, `n_iters=8000`, `batch_size=512`, Windows), pre-fix:
+
+  | iter | `P_dist` | `adv_dist` | mean `rho^2` |
+  |------|----------|------------|--------------|
+  | 500  | 3.7e-05  | 2.7e-02    | 3.5e-08 |
+  | 1000 | 2.4e-06  | 2.2e-02    | 3.6e-10 | <- converged
+  | 4000 | 4.1e-02* | 1.0e+00*   | (burst) | <- adversary blows up
+  | 5000 | 6.1e-06  | 2.2e-02    | —       | <- recovers
+  | 8000 | 1.3e-02  | 2.2e-01    | 1.5e-03 | <- what the test read
+
+  (* block means over iters 4000-4999.) Best `P_dist` over the run was **5.1e-07**,
+  yet **276 / 7000 = 3.94% of post-convergence iterates violated the 5e-3
+  tolerance**. Reading the *final* iterate was therefore sampling a noise band, and
+  a ~1e-16 difference in floating-point summation order was enough to land the two
+  platforms on opposite sides of it.
+
+  *Not the cause:* the tolerance (the loop reaches 5e-7, four orders tighter);
+  an unseeded RNG (sampling and init are both seeded, and the failure is
+  bit-reproducible per platform); and the BLAS backend itself. Linux and Windows
+  *do* ship different OpenBLAS builds (measured: OpenBLAS `0.3.33` `DYNAMIC_ARCH`
+  on the Windows numpy wheel), but that difference is only the **mechanism** that
+  selects a different point of the wandering orbit — it is not the defect. A
+  contracting iteration cannot amplify `1e-16` into `1e-2`; only a non-converging
+  one can. Linux was passing by luck, not by correctness.
+
+  *Fix:* `hinf_minmax_train` gains `anneal_lr=True` (default), cosine-annealing
+  **both** players' learning rates to zero over `n_iters` (Robbins-Monro:
+  `sum alpha = inf`, `sum alpha^2 < inf`). Removing the step-size noise floor lets
+  the late iterations **freeze the converged saddle** instead of diffusing away
+  from it. This also makes the result reproducible across BLAS backends, because a
+  genuine fixed point is insensitive to rounding order. Post-fix, on Windows, at
+  the same config:
+
+  | seed | `p_rel` | `k_rel` | `adv_rel` | `P_dist` std, last 2000 iters |
+  |------|---------|---------|-----------|-------------------------------|
+  | 0 | 4.2e-07 | 5.7e-07 | 5.3e-03 | 3.4e-07 |
+  | 1 | 2.7e-07 | 4.2e-07 | 3.1e-03 | 2.9e-07 |
+  | 2 | 2.0e-07 | 3.8e-07 | 3.6e-03 | 1.5e-07 |
+  | 3 | 2.9e-07 | 5.5e-07 | 6.2e-03 | 1.2e-06 |
+
+  The collapse of the tail std (1.7e-03 -> ~3e-07) is the substantive result: the
+  final iterate is now **stationary** rather than a draw from a wandering orbit.
+  Oracle recovery improves ~4 orders of magnitude (1.3e-02 -> 3e-07), the adversary
+  stays locked on `L* e` instead of blowing up to 100% error, and the terminal
+  residual drops to ~1e-11. The unchanged `5e-3` assertion now carries ~1e4x
+  headroom.
+
+  *Controlled confirmation that rounding order is the mechanism and not the
+  defect:* re-running seed 0 under a **different BLAS reduction order** (torch
+  thread count 1 vs 6, which changes float summation order the same way a
+  different OpenBLAS build does) moves the answer by ~1e-8 post-fix but by four
+  orders of magnitude pre-fix:
+
+  |                | threads=1 | threads=6 |
+  |----------------|-----------|-----------|
+  | pre-fix `p_rel`  | —         | 1.35e-02 |
+  | post-fix `p_rel` | 4.185e-07 | 4.290e-07 |
+
+  A converged (contracting) iteration cannot amplify a `1e-16` perturbation; a
+  wandering one can, and did. This is the difference the fix makes.
 
 - **CI `mypy` step red on the `3.12` matrix leg since 2026-06-26** — `Type
   statement is only supported in Python 3.12 and greater [syntax]` raised
