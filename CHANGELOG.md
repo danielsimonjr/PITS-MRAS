@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+
+- **mypy target now follows the interpreter** (supersedes the previous `python_version = "3.12"` pin). Pinning the target to 3.12 fixed the failing 3.12 CI leg but silently weakened the project's `python_requires = ">=3.10"` promise: mypy would have green-lit a 3.12-only stdlib API in `src/` that breaks real 3.10 users. `python_version` is now unset, so mypy defaults to the interpreter running it and each CI matrix leg (3.10 / 3.11 / 3.12) type-checks against its *own* Python — which is the point of having a matrix. The 3.12 leg still parses numpy 2.5's PEP 695 stubs, because on that leg the target *is* 3.12.
 - **CI `mypy` step red on the `3.12` matrix leg since 2026-06-26** (`Type
   statement is only supported in Python 3.12 and greater [syntax]` at
   `numpy/__init__.pyi:737`). Root cause: `[tool.mypy] python_version` was
