@@ -53,6 +53,39 @@ slow outer minimizer (protagonist) for the min-max iteration to track the
 saddle point rather than oscillate. Here ``adv_lr >= critic_lr`` and both are
 fast; the protagonist is implicitly slow because it is read off the critic.
 
+Convergence / step-size schedule (``anneal_lr``) -- WHY IT IS NOT OPTIONAL
+-------------------------------------------------------------------------
+Both players' step sizes are cosine-annealed to zero over ``n_iters``. This is a
+CORRECTNESS requirement, not a tuning nicety, and removing it silently breaks
+oracle recovery. Substituting the adversary's output ``w = L(P) e + delta(e)``
+(``L(P) = gamma^-2 D^T P``, ``delta`` = its approximation error) into the
+residual collapses it to
+
+.. math::
+    \rho(e) = e^\top \mathrm{GARE}(P)\, e \;-\; \gamma^2 \lVert \delta(e)\rVert^2 .
+
+The critic has enough freedom to zero ``rho`` for ANY ``delta`` -- it simply
+moves ``P`` until ``e^T GARE(P) e`` cancels the ``gamma^2 ||delta||^2`` term. So
+the shared residual NEVER penalizes adversary error; it absorbs it into ``P``.
+Meanwhile the adversary's own restoring gradient is proportional to
+``gamma^2 delta``, which vanishes exactly as it becomes accurate.
+
+At a CONSTANT step size that combination is unstable in the long run. Adam's
+update is gradient-NORMALIZED (``m / sqrt(v)``), so a vanishing restoring
+gradient does NOT produce a vanishing step -- the adversary keeps taking
+``O(adv_lr)`` steps driven by pure minibatch noise, diffuses away from ``L* e``,
+and the critic obligingly follows it off ``P*``. Measured on the ``seed=0``
+oracle-recovery config: ``P_dist`` reached ``2.4e-6`` by iteration 1000 and then
+DRIFTED BACK OUT to ``1.6e-2`` by iteration 8000, while ``adv_dist`` blew up from
+``2e-2`` to ``1.04``. The loop converged and then un-converged.
+
+Annealing the step sizes to zero (Robbins-Monro: ``sum alpha = inf``,
+``sum alpha^2 < inf``) removes the noise floor, so the late iterations FREEZE the
+converged saddle. The final iterate then becomes a genuine fixed point -- which is
+also what makes it reproducible across BLAS backends / platforms, since a
+contracting iteration cannot amplify ``1e-16`` differences in floating-point
+summation order into an ``O(1e-2)`` difference in the answer.
+
 States ``e`` are sampled i.i.d. each step (seeded). The loop returns a metrics
 dict including the GARE-oracle distance ``||P_hat - P*|| / ||P*||`` so callers
 (and tests) can check convergence or, failing tight convergence, a downward
@@ -136,6 +169,7 @@ def hinf_minmax_train(
     warm_start_identity: bool = True,
     seed: Optional[int] = None,
     grad_clip: float = 10.0,
+    anneal_lr: bool = True,
     device: Optional[torch.device] = None,
 ) -> dict[str, object]:
     r"""Co-train critic + protagonist + neural adversary as an HJI min-max game.
@@ -172,6 +206,12 @@ def hinf_minmax_train(
             (still NOT at ``P*``).
         seed: RNG seed for reproducible sampling + init.
         grad_clip: max grad-norm for both optimizers (0 disables).
+        anneal_lr: cosine-anneal BOTH learning rates to zero over ``n_iters``
+            (default ``True``). This is what makes the loop actually CONVERGE
+            rather than hover: see the "Convergence / step-size schedule" section
+            of the module docstring. Set ``False`` only to reproduce the old
+            constant-step-size behaviour (which does not converge and whose final
+            iterate is not reproducible across platforms).
         device: torch device (defaults to CPU).
 
     Returns:
@@ -230,6 +270,22 @@ def hinf_minmax_train(
 
     critic_opt = torch.optim.Adam(critic.parameters(), lr=critic_lr)
     adv_opt = torch.optim.Adam(adversary.parameters(), lr=adv_lr)
+
+    # ── Step-size schedule (see the module docstring). ──
+    # Robbins-Monro: a stochastic iteration only settles ON its fixed point if the
+    # step size decays; at a CONSTANT step size it converges to a *ball* around the
+    # fixed point and then wanders inside it forever. Adam makes that worse, not
+    # better: its update is gradient-NORMALIZED (m / sqrt(v)), so as the restoring
+    # gradient vanishes near the saddle the step stays O(lr) and is driven by pure
+    # minibatch noise. Cosine-anneal both players to zero so the late iterations
+    # freeze the converged saddle instead of diffusing away from it.
+    critic_sched: Optional[torch.optim.lr_scheduler.LRScheduler] = None
+    adv_sched: Optional[torch.optim.lr_scheduler.LRScheduler] = None
+    if anneal_lr:
+        critic_sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            critic_opt, T_max=n_iters, eta_min=0.0
+        )
+        adv_sched = torch.optim.lr_scheduler.CosineAnnealingLR(adv_opt, T_max=n_iters, eta_min=0.0)
 
     gen = torch.Generator(device=device)
     if seed is not None:
@@ -313,6 +369,11 @@ def hinf_minmax_train(
         k_hist.append(K_dist)
         a_hist.append(adv_dist)
         _ = last_w_val
+
+        # Decay both step sizes together (one outer min-max iteration = one step).
+        if critic_sched is not None and adv_sched is not None:
+            critic_sched.step()
+            adv_sched.step()
 
         if it % max(n_iters // 10, 1) == 0:
             logger.info(

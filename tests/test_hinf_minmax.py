@@ -156,29 +156,53 @@ def test_minmax_recovers_gare_oracle_trend() -> None:
 
 
 def test_minmax_recovers_gare_oracle_tight() -> None:
-    """Tight-equality variant: the ADP loop recovers the GARE oracle to ~1e-5.
+    """Tight-equality variant: the ADP loop recovers the GARE oracle to ~3e-7.
 
-    The skip on this test was lifted after a cross-seed convergence study. With a
-    FIXED seed=0, n_iters=8000, batch_size=512 the loop converges the critic to
-    the analytic GARE solution extremely tightly. Measured worst case over seeds
-    0-5 (throwaway sweep, gamma=5.0, same config):
+    CROSS-PLATFORM REPRODUCIBILITY (why the loop anneals its step size)
+    -------------------------------------------------------------------
+    This test was, until the ``anneal_lr`` fix, a ~4% coin flip whose outcome was
+    decided by the BLAS backend. It passed on Linux and failed on Windows with the
+    SAME seed (``p_rel = 1.35e-2`` vs the 5e-3 tolerance) -- reproducibly, bit for
+    bit, on each platform. The cause was NOT the tolerance and NOT the platform:
+    ``hinf_minmax_train`` ran a CONSTANT-step-size Adam for a fixed 8000 iterations
+    with no convergence criterion, so it converged and then UN-converged. Measured
+    on the pre-fix loop (seed=0, this exact config, Windows):
 
-        seed   P_rel      K_rel      adv_rel
-           0   0.00000    0.00000    0.00867
-           1   0.00001    0.00002    0.03932
-           2   0.00001    0.00000    0.01615
-           3   0.00000    0.00001    0.02447
-           4   0.00001    0.00000    0.01392
-           5   0.00000    0.00000    0.00857
-        worst  0.00001    0.00002    0.03932
+        iter   P_dist     adv_dist    mean rho^2
+         500   3.7e-05    2.7e-02     3.5e-08
+        1000   2.4e-06    2.2e-02     3.6e-10   <- converged
+        4000   4.1e-02*   1.0e+00*    (burst)   <- adversary blows up
+        5000   6.1e-06    2.2e-02     (recovers)
+        8000   1.3e-02    2.2e-01     1.5e-03   <- what the test used to read
 
-    So ``||P_hat-P*||/||P*||`` and ``||K_hat-K*||/||K*||`` are ~1e-5 across every
-    seed (the P/K recovery is the deterministic part of the saddle). We assert a
-    relative distance < 5e-3 -- ~200x headroom over the observed 2e-5 worst case,
-    so it cannot flake -- and keep the original allclose(0.05) checks (which have
-    even larger margin). The adversary's recovery of ``L* e`` is the genuinely
-    stochastic quantity (worst ~4%), so it is checked loosely (< 0.1) here and
-    asserted as a TREND in ``test_minmax_recovers_gare_oracle_trend``.
+        (* block means over iters 4000-4999.)
+
+    Best ``P_dist`` over the run was 5.1e-7, but **3.94% of the post-convergence
+    iterates violated the 5e-3 tolerance**. Reading the FINAL iterate therefore
+    sampled a noise band, and a ~1e-16 difference in floating-point summation order
+    (Linux and Windows ship different OpenBLAS builds) was enough to land the two
+    platforms on different sides of it. The root cause is in
+    :func:`~pits_mras.training.hinf_minmax.hinf_minmax_train`: the shared HJI
+    residual collapses to ``rho = e^T GARE(P) e - gamma^2 ||delta||^2``, so the
+    critic can absorb ANY adversary error ``delta`` instead of penalizing it, while
+    Adam's gradient-NORMALIZED update keeps taking O(lr) steps as the restoring
+    gradient vanishes -- so the adversary diffuses away and drags the critic with
+    it. Cosine-annealing both step sizes to zero (Robbins-Monro) freezes the
+    converged saddle. See that function's module docstring for the derivation.
+
+    Post-fix, the recovery is four orders of magnitude tighter and STATIONARY
+    (measured on Windows, this config, seeds 0-3):
+
+        seed   P_rel     K_rel     adv_rel   P_dist std over last 2000 iters
+           0   4.2e-07   5.7e-07   5.3e-03   3.4e-07
+           1   2.7e-07   4.2e-07   3.1e-03   2.9e-07
+           2   2.0e-07   3.8e-07   3.6e-03   1.5e-07
+           3   2.9e-07   5.5e-07   6.2e-03   1.2e-06
+
+    The near-zero tail std is the point: the final iterate is now a genuine fixed
+    point, not a draw from a wandering orbit, so it cannot be moved by BLAS
+    rounding order. The 5e-3 tolerance is UNCHANGED (it was never the problem) and
+    now carries ~1e4x headroom over the worst observed 6e-7.
     """
     A, B, Q, R = _system()
     gamma = 5.0
