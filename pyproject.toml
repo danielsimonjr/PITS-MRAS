@@ -29,8 +29,24 @@ ignore = ["E203"]
 [tool.ruff.format]
 # Black-compatible defaults; line-length inherits from [tool.ruff].
 
+# mypy's `python_version` target must track the newest Python in the CI
+# support matrix (3.12), NOT the runtime floor (3.10, see [tool.ruff] above).
+# Reason: numpy>=2.5 (unpinned upper bound in requirements.txt) ships .pyi
+# stubs using PEP 695 `type X = ...` alias syntax, which mypy can only parse
+# when its configured target is >= 3.12 -- this applies to ALL files mypy
+# loads, including third-party stubs, not just our own source. Below 3.12,
+# mypy hard-errors on numpy/__init__.pyi with "Type statement is only
+# supported in Python 3.12 and greater [syntax]" before it can check anything
+# in src/. Since numpy's own requires-python floor rises with each release
+# (2.4.6 needs >=3.11, 2.5.1 needs >=3.12) and requirements.txt has no upper
+# bound, pip resolves whichever is newest for the interpreter running CI --
+# so this only reproduced on the 3.12 matrix leg (2.4.6 predates the PEP 695
+# stub syntax). This does NOT weaken the 3.10 runtime-compatibility guarantee:
+# the CI matrix still actually executes ruff + pytest under real 3.10/3.11
+# interpreters, which is what would catch 3.11+-only syntax leaking into
+# src/ -- mypy's python_version was never the enforcement mechanism for that.
 [tool.mypy]
-python_version = "3.10"
+python_version = "3.12"
 ignore_missing_imports = true
 files = ["src"]
 

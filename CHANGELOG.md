@@ -8,6 +8,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **CI `mypy` step red on the `3.12` matrix leg since 2026-06-26** (`Type
+  statement is only supported in Python 3.12 and greater [syntax]` at
+  `numpy/__init__.pyi:737`). Root cause: `[tool.mypy] python_version` was
+  pinned to `"3.10"`, but `requirements.txt` pins `numpy>=1.24.0` with no
+  upper bound, so pip resolves the newest numpy compatible with whichever
+  interpreter is running — numpy 2.5.1 (`Requires-Python: >=3.12`, resolved
+  on the `3.12` leg) ships `.pyi` stubs using PEP 695 `type X = ...` alias
+  syntax, which mypy can only parse when its target is >= 3.12; numpy 2.4.6
+  (`Requires-Python: >=3.11`, resolved on the `3.10`/`3.11` legs) predates
+  that syntax, so those legs happened to pass. Confirmed by reproducing the
+  exact failure in a clean Python 3.12 venv mirroring the CI install steps,
+  and ruled out "outdated mypy pin" as the cause — `requirements-dev.txt`
+  pins `mypy>=1.4.0` (unbounded floor), so CI already installs the latest
+  mypy (2.2.0), which parses PEP 695 fine once the target is raised. Fix:
+  raised `[tool.mypy] python_version` to `"3.12"` (the newest Python in the
+  CI support matrix) with an inline comment reconciling this against the
+  project's 3.10 runtime floor — mypy's target and the runtime-compatibility
+  floor are different concerns; the CI matrix actually running ruff + pytest
+  under real 3.10/3.11 interpreters (not mypy's target flag) is what
+  enforces that src/ stays 3.10-compatible. `ruff`'s `target-version =
+  "py310"` is unchanged. Verified: `mypy src` exits 0 with zero issues
+  across 49 source files; `ruff check .`, `ruff format --check .`, and the
+  full `pytest --cov` suite all pass unchanged.
 - **Packaging metadata placeholders in `setup.py`.** Replaced the template
   `author_email="your.email@example.com"` and the three
   `github.com/yourusername/PITS-MRAS` URLs (homepage, Bug Tracker, Documentation)
