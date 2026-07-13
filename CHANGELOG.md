@@ -9,30 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **mypy target now follows the interpreter** (supersedes the previous `python_version = "3.12"` pin). Pinning the target to 3.12 fixed the failing 3.12 CI leg but silently weakened the project's `python_requires = ">=3.10"` promise: mypy would have green-lit a 3.12-only stdlib API in `src/` that breaks real 3.10 users. `python_version` is now unset, so mypy defaults to the interpreter running it and each CI matrix leg (3.10 / 3.11 / 3.12) type-checks against its *own* Python — which is the point of having a matrix. The 3.12 leg still parses numpy 2.5's PEP 695 stubs, because on that leg the target *is* 3.12.
-- **CI `mypy` step red on the `3.12` matrix leg since 2026-06-26** (`Type
-  statement is only supported in Python 3.12 and greater [syntax]` at
-  `numpy/__init__.pyi:737`). Root cause: `[tool.mypy] python_version` was
-  pinned to `"3.10"`, but `requirements.txt` pins `numpy>=1.24.0` with no
-  upper bound, so pip resolves the newest numpy compatible with whichever
-  interpreter is running — numpy 2.5.1 (`Requires-Python: >=3.12`, resolved
-  on the `3.12` leg) ships `.pyi` stubs using PEP 695 `type X = ...` alias
-  syntax, which mypy can only parse when its target is >= 3.12; numpy 2.4.6
-  (`Requires-Python: >=3.11`, resolved on the `3.10`/`3.11` legs) predates
-  that syntax, so those legs happened to pass. Confirmed by reproducing the
-  exact failure in a clean Python 3.12 venv mirroring the CI install steps,
-  and ruled out "outdated mypy pin" as the cause — `requirements-dev.txt`
-  pins `mypy>=1.4.0` (unbounded floor), so CI already installs the latest
-  mypy (2.2.0), which parses PEP 695 fine once the target is raised. Fix:
-  raised `[tool.mypy] python_version` to `"3.12"` (the newest Python in the
-  CI support matrix) with an inline comment reconciling this against the
-  project's 3.10 runtime floor — mypy's target and the runtime-compatibility
-  floor are different concerns; the CI matrix actually running ruff + pytest
-  under real 3.10/3.11 interpreters (not mypy's target flag) is what
-  enforces that src/ stays 3.10-compatible. `ruff`'s `target-version =
-  "py310"` is unchanged. Verified: `mypy src` exits 0 with zero issues
-  across 49 source files; `ruff check .`, `ruff format --check .`, and the
-  full `pytest --cov` suite all pass unchanged.
+- **CI `mypy` step red on the `3.12` matrix leg since 2026-06-26** — `Type
+  statement is only supported in Python 3.12 and greater [syntax]` raised
+  inside `numpy/__init__.pyi:737`, i.e. in numpy's own stubs, not our code.
+
+  *Root cause:* `[tool.mypy] python_version` was hard-pinned to `"3.10"`
+  while the CI matrix runs three interpreters. `requirements.txt` pins
+  `numpy>=1.24.0` with no upper bound, and numpy's own `requires-python`
+  floor rises with each release, so each leg installs a different numpy
+  (measured: **2.2.6** on 3.10, **2.4.6** on 3.11, **2.5.1** on 3.12).
+  numpy >= 2.5 writes its stubs with PEP 695 `type X = ...` alias syntax,
+  which mypy can only *parse* when its target is >= 3.12 — and that applies
+  to every file mypy loads, third-party stubs included. So the 3.12 leg
+  loaded numpy 2.5.1's stubs while targeting 3.10 and hard-errored before
+  checking a single line of `src/`. The 3.10/3.11 legs stayed green only
+  because the numpy they resolve predates the PEP 695 stubs.
+
+  *Not the cause:* an outdated mypy pin. `requirements-dev.txt` pins
+  `mypy>=1.4.0` (unbounded floor), so CI already installs a current mypy
+  (2.2.x/2.3.x), which parses PEP 695 fine once the target permits it.
+
+  *Fix:* `python_version` is now **unset**, so mypy defaults to the version
+  of the interpreter running it and each matrix leg type-checks against its
+  *own* Python — which is the point of having a matrix. Hard-coding `"3.12"`
+  would also have turned the leg green, but it would have silently weakened
+  the project's `python_requires = ">=3.10"` promise: mypy would then
+  green-light a 3.12-only stdlib API in `src/` that breaks real 3.10 users.
+  Letting the target follow the interpreter keeps 3.10 genuinely checked
+  *as* 3.10 while letting the 3.12 leg parse the modern numpy stubs it
+  actually installs. No suppression was used — numpy is not excluded, not
+  `ignore_missing_imports`-ed away, not `# type: ignore`-d, and not pinned
+  backwards. `ruff`'s `target-version = "py310"` is unchanged.
+
+  *Verified:* `mypy src` exits 0 (49 source files) on real 3.10, 3.11 and
+  3.12 interpreters; `ruff check .`, `ruff format --check .` and the full
+  `pytest --cov` suite pass; CI green on all three legs.
 - **Packaging metadata placeholders in `setup.py`.** Replaced the template
   `author_email="your.email@example.com"` and the three
   `github.com/yourusername/PITS-MRAS` URLs (homepage, Bug Tracker, Documentation)
