@@ -1,5 +1,14 @@
 # PITS-MRAS Project Specification
 
+> **Status note (2026-12-28).** Point-in-time draft (2025-10-12). The build this
+> specification describes was implemented and released through v0.9.0 — see
+> [CHANGELOG.md](../CHANGELOG.md), [ROADMAP.md](ROADMAP.md), and
+> [architecture/](architecture/). The §8 validation/acceptance targets remain
+> **open design targets, not measured results** (no hardware validation; example
+> plants are illustrative). This document is kept as the original specification
+> record; [architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md) is the
+> as-built reference.
+
 **Physics-Informed Time-Series Model-Reference Adaptive Systems**
 **Version:** 1.0
 **Date:** October 12, 2025

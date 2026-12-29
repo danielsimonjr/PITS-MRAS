@@ -1,10 +1,12 @@
+> Archived 2026-12-28: completed (evidence: b686e43; repository live with CI).
+
 # GitHub Repository Setup Guide
 
 > **Note (historical setup guide).** The repository is already live at
 > `github.com/danielsimonjr/PITS-MRAS` with a full implementation and CI. This
 > is the original init-and-push runbook (still useful
-> for forks); for current project state see [README.md](README.md),
-> [CHANGELOG.md](CHANGELOG.md), and [docs/ROADMAP.md](docs/ROADMAP.md).
+> for forks); for current project state see [README.md](../../README.md),
+> [CHANGELOG.md](../../CHANGELOG.md), and [docs/ROADMAP.md](../ROADMAP.md).
 
 This guide will help you initialize and push the PITS-MRAS project to GitHub.
 

@@ -1,3 +1,5 @@
+> Archived 2026-12-28: completed (evidence: fbc5146, v0.3.0).
+
 # PITS-MRAS: PCML Component Addendum
 
 > **Read alongside:** `PITS_MRAS_Implementation_Plan.md`

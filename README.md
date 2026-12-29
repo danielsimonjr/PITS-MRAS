@@ -45,7 +45,8 @@ Comprehensive technical documentation is available in the [`docs/`](./docs/) dir
 
 **Living project docs (track the implementation):**
 
-- **[ROADMAP.md](./docs/ROADMAP.md)** - the 9 build phases / milestones and their status
+- **[docs/README.md](./docs/README.md)** - index of the active docs and the archive
+- **[ROADMAP.md](./docs/ROADMAP.md)** - forward-looking proposals; all enumerated work shipped through v0.9.0, only the aspirational bucket remains open
 - **[CHANGELOG.md](./CHANGELOG.md)** - released versions and what landed in each
 
 **Design document + its validation (historical, describe the *mathematical framework spec*, not the code):**
@@ -276,10 +277,11 @@ demos. Each exposes `run(steps=..., show=False) -> dict` and a `main()` entry po
 PITS-MRAS/
 ├── docs/                          # Documentation
 │   ├── architecture/              # Graph-backed OVERVIEW/ARCHITECTURE/COMPONENTS/API/DATAFLOW + dep-graph
-│   ├── ROADMAP.md                 # 9 build phases + milestones
+│   ├── README.md                  # docs index
+│   ├── ROADMAP.md                 # forward-looking proposals / open items
 │   ├── PITS-MRAS — ...Adaptive Systems.md   # design spec (math framework)
 │   ├── PITS-MRAS_VALIDATION_REPORT.md / _FINAL_SUMMARY.md   # validation of the design spec
-│   └── superpowers/               # per-feature design specs + plans
+│   └── archive/                   # completed plans/specs/trackers (incl. former superpowers/)
 ├── src/pits_mras/                 # Implemented package (11 modules)
 │   ├── config.py                  # PITSMRASConfig / NetworkConfig / PhysicsConfig / LossConfig / ...
 │   ├── models/                    # PITNN, attention, port-Hamiltonian decoders, critic+costate+adversary, PCML, Lagrangian, Koopman, SAC, TD-MPC2, GENERIC/GFINN
@@ -365,7 +367,8 @@ For questions, suggestions, or collaboration opportunities:
 
 ## 🗺️ Roadmap
 
-See [docs/ROADMAP.md](./docs/ROADMAP.md) for the phase-by-phase build plan and
+See [docs/ROADMAP.md](./docs/ROADMAP.md) for the forward-looking proposals (all
+enumerated work shipped through v0.9.0; only the aspirational bucket remains open) and
 [CHANGELOG.md](./CHANGELOG.md) for the full per-release history.
 
 ### Implemented
