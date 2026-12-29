@@ -1,3 +1,5 @@
+> Archived 2026-12-28: completed (evidence: 4a7f61b, no open items remain).
+
 # TODO
 
 Working tracker for PITS-MRAS. **Current state: released through v0.9.0** — the
@@ -9,7 +11,7 @@ Koopman→control + min-max→dynamics integrations, SAC, TD-MPC2, GENERIC/GFINN
 After that, the architecture docs + CDG tool were de-versioned to read as
 present-tense snapshots, and **v0.9.0** wired the sequence-`PITNN` into the H∞
 min-max loop and brought all living docs + the dev toolchain to current. See
-[CHANGELOG.md](CHANGELOG.md) for landed work.
+[CHANGELOG.md](../../CHANGELOG.md) for landed work.
 
 See **Open items** below for what's not-yet-done; everything in the dated
 release sections further down is DONE.
@@ -158,7 +160,7 @@ requires a product/design decision before any code.
 ## Done — v0.3.1 (2026-06-03): minimize / simplify / optimize
 
 Behavior- and API-preserving pass (Approach 2; spec in
-`docs/superpowers/specs/2026-06-03-v0.3.1-simplification-design.md`):
+`docs/archive/superpowers/specs/2026-06-03-v0.3.1-simplification-design.md`):
 
 - [x] **A** — consolidated the quadratic-basis convention into
   `utils/lyapunov.py` (`pack_symmetric`/`unpack_symmetric`); critic + IRL trainer
@@ -175,7 +177,7 @@ Behavior- and API-preserving pass (Approach 2; spec in
 ## Done — released v0.4.0 (2026-06-04): HJB/costate co-training rewire
 
 First v0.4.0 sub-project (feature/refinement line), brainstormed → spec
-(`docs/superpowers/specs/2026-06-04-v0.4.0-hjb-costate-cotrain-rewire-design.md`)
+(`docs/archive/superpowers/specs/2026-06-04-v0.4.0-hjb-costate-cotrain-rewire-design.md`)
 → plan → TDD. **HJB** is now an opt-in (default-off, `lambda_hjb>0`) critic
 regularizer applied via the critic optimizer (it was in `l_total`, gradient
 discarded). **Costate** term removed — brainstorming found it was *identically

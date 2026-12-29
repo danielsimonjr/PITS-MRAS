@@ -7,26 +7,30 @@
 > [`architecture/`](architecture/) (`ARCHITECTURE.md` is the canonical layout/identity map,
 > with `OVERVIEW.md`, `COMPONENTS.md`, `DATAFLOW.md`, `API.md`, `DEPENDENCY_GRAPH.md`).
 >
-> This file tracks **proposed and not-yet-implemented work only**. The completed nine-phase
-> build plan was removed on 2026-06-05 (it had gone fully stale — CHANGELOG + `architecture/`
-> are the durable record).
+> This file tracks **proposed and not-yet-implemented work only**. Every proposal and gap
+> listed here has since shipped or been declined (see §1); the only open forward items are the
+> aspirational ones in §3. The completed nine-phase build plan was removed on 2026-06-05 (it
+> had gone fully stale — CHANGELOG + `architecture/` are the durable record).
 
 ---
 
 ## 1. Status
 
-**v0.9.0 — all sprints complete; the control-loop integration is now closed.** The
-2026-06-05 proposal sprint shipped the 10 research proposals (§2; v0.4.6 → v0.5.0, headlined
-by the H∞ neural min-max loop). The 2026-06-06 gap-closure sprint then closed every remaining
-gap (§3; v0.5.1 → v0.8.0): MIMO control (G8), `data/` loader (G7), Koopman→control +
-min-max→dynamics integrations, and three new capability lines — SAC (v0.6.0), TD-MPC2
-(v0.7.0), GENERIC/GFINN (v0.8.0). **v0.9.0** then wired the **full sequence-`PITNN` into the
-H∞ min-max loop**: `pitnn_one_step` collapses a sequence `PITNN` into a one-step `f(x,u)`
-(fixed operating-point history, first-order tangent about `e=0`) and `hinf_minmax_from_pitnn`
-drives the unchanged min-max trainer on the learned plant via the `autograd` linearization
-backend. Gates green: ruff + mypy clean, dependency graph 55 files / 9,251 LOC / 0 circular /
-0 unused. The examples run; performance figures in the docs are design targets on illustrative
-nonlinear plants, **not** hardware-validated.
+**v0.9.0 — all enumerated work complete; only the aspirational bucket (§3) remains open.**
+Nothing in §2 or §3 is pending: the 2026-06-05 proposal sprint shipped the 10 research
+proposals (§2; v0.4.6 → v0.5.0, headlined by the H∞ neural min-max loop), and the 2026-06-06
+gap-closure sprint closed every remaining gap (§3; v0.5.1 → v0.8.0): MIMO control (G8),
+`data/` loader (G7), Koopman→control + min-max→dynamics integrations, and three new capability
+lines — SAC (v0.6.0), TD-MPC2 (v0.7.0), GENERIC/GFINN (v0.8.0). **v0.9.0** then wired the
+**full sequence-`PITNN` into the H∞ min-max loop**: `pitnn_one_step` collapses a sequence
+`PITNN` into a one-step `f(x,u)` (fixed operating-point history, first-order tangent about
+`e=0`) and `hinf_minmax_from_pitnn` drives the unchanged min-max trainer on the learned plant
+via the `autograd` linearization backend. Gates green: ruff + mypy clean, dependency graph 55
+files / 9,251 LOC / 0 circular / 0 unused. The examples run; performance figures in the docs are
+design targets on illustrative nonlinear plants, **not** hardware-validated.
+
+**Open forward items:** only the aspirational bucket in §3 — multi-agent, hierarchical
+PITS-MRAS, GPU/TPU support, monitoring dashboard — each needing its own design before code.
 
 ---
 
@@ -36,11 +40,13 @@ Derived 2026-06-05 from a four-agent deep-research pass (one agent inventoried t
 three surveyed the SOTA in physics-informed, physics-constrained, time-series, and
 adaptive/robust-control ML) and cross-checked against the actual source. Each item is
 anchored to a real file and a representative primary source. **Effort:** S (hours), M (days),
-L (a feature line with its own brainstorm → spec → TDD). Nothing here is scheduled yet — these
-are candidates, grouped by the three improvement axes.
+L (a feature line with its own brainstorm → spec → TDD). ~~Nothing here is scheduled yet — these
+are candidates, grouped by the three improvement axes.~~ **(all shipped or declined — see the
+shipped-status table above; the detailed text is retained below for provenance)**
 
 > Proposals that the research surfaced but that are **already implemented** were excluded; see
-> §4 for that honesty list. Each proposal below was verified absent from the current source.
+> §4 for that honesty list. Each proposal below was verified absent from the source at
+> derivation time (2026-06-05).
 
 > **✅ SPRINT COMPLETE (2026-06-05).** All 10 proposals were implemented (or evaluated and
 > deliberately declined) via the dev-workflow + subagent-driven process, each its own
@@ -60,12 +66,13 @@ are candidates, grouped by the three improvement axes.
 > | #10 | Ruff + jaxtyping + config guard | **v0.4.8** |
 >
 > The detailed proposal text is retained below for provenance (rationale + citations).
-> The still-open items are the **Known gaps** in §3 (G8 MIMO, SAC/Connection 5,
-> TD-MPC2/Connection 9, G7 no `data/` loader). See `../CHANGELOG.md` for the per-release detail.
+> All **Known gaps** in §3 (G8 MIMO, SAC/Connection 5, TD-MPC2/Connection 9, G7 `data/`
+> loader) were closed in the 2026-06-06 sprint (struck below); only the §3 aspirational
+> bucket remains open. See `../CHANGELOG.md` for the per-release detail.
 
 ### 2.1 Capabilities
 
-1. **H∞ neural adversarial min-max training loop.**
+1. ~~**H∞ neural adversarial min-max training loop.**~~ (done, v0.5.0)
    Replace the closed-form `AdversaryHead` (`src/pits_mras/models/critic.py:183–215`,
    `w* = γ⁻²DᵀPe`) with a *learned* disturbance network and co-train a
    protagonist/critic/adversary triple on the HJI equation. Warm-start from the analytic GARE
@@ -78,7 +85,7 @@ are candidates, grouped by the three improvement axes.
    RRL-Stack (arXiv:2202.09514); off-policy H∞ RL (Modares–Lewis, IEEE TNNLS 2015).
    *Effort:* **L.** (This is the previously-flagged G1 remainder — see §3.)
 
-2. **Deep-Koopman lifting head.**
+2. ~~**Deep-Koopman lifting head.**~~ (done, v0.4.14)
    Sequence modeling today is LSTM-only (`src/pits_mras/models/pitnn.py:63–69`); there is no
    state-space/Koopman path. Learn an encoder to a lifted latent where dynamics are
    approximately linear `(A,B)`, then run the **existing** quadratic critic / `solve_gare` /
@@ -88,7 +95,7 @@ are candidates, grouped by the three improvement axes.
    *Sources:* Lusch et al., Nature Comms 2018; Korda & Mezić, Automatica 2018; Mamba
    (arXiv:2312.00752). *Effort:* **M–L.**
 
-3. **Uncertainty quantification: deep ensembles + conformal calibration.**
+3. ~~**Uncertainty quantification: deep ensembles + conformal calibration.**~~ (done, v0.4.9)
    No UQ exists anywhere in the source. Train K seeds of the PITNN (epistemic UQ) and wrap
    predictions in adaptive/copula conformal intervals for finite-sample coverage on the time
    series. *Caveat:* exact coverage degrades under non-exchangeability; adaptive variants
@@ -96,7 +103,7 @@ are candidates, grouped by the three improvement axes.
    *Sources:* Lakshminarayanan et al., NeurIPS 2017; Gibbs & Candès, NeurIPS 2021; copula-CP
    (arXiv:2212.03281). *Effort:* **S–M.**
 
-4. **Long-horizon rollout-stability + conservation-drift diagnostics.**
+4. ~~**Long-horizon rollout-stability + conservation-drift diagnostics.**~~ (done, v0.4.6)
    The port-Hamiltonian decoder makes the energy residual vanish by construction
    (`src/pits_mras/models/decoders.py:199–202`) but this is never *validated* over a rollout,
    and no stability metrics exist. Add diagnostics for Hamiltonian/energy drift over
@@ -108,21 +115,21 @@ are candidates, grouped by the three improvement axes.
 
 ### 2.2 Efficiencies
 
-5. **Vectorize the KKT constraint-Jacobian (and ∇V̂ / HJB) with `torch.func`.**
+5. ~~**Vectorize the KKT constraint-Jacobian (and ∇V̂ / HJB) with `torch.func`.**~~ (done, v0.4.12)
    `src/pits_mras/models/pcml.py:225–231` builds the constraint Jacobian with a per-constraint
    Python `for` loop of `torch.autograd.grad(..., retain_graph=True)`; no `torch.func`/`vmap`
    is used anywhere. Replace with batched `jacrev`/`vmap` — faster than per-row autograd and
    clearer. *Pitfall:* requires the layer in functional (`functional_call`) form.
    *Source:* PyTorch jacobians/hessians functional-transform guidance. *Effort:* **M.**
 
-6. **Differentiable GARE / CARE via implicit differentiation.**
+6. ~~**Differentiable GARE / CARE via implicit differentiation.**~~ (done, v0.4.13)
    `utils/lyapunov.py` solves via SciPy on float64 numpy — correct, but graph-breaking (the
    gain is a constant w.r.t. NN params). It is init-only today, so this is **an enabler for
    proposal #1**, not a standalone speedup: a custom `torch.autograd.Function` that solves the
    forward under `no_grad` and the backward via the linearized Lyapunov/Sylvester sensitivity
    (no solver unrolling). *Sources:* `dare-torch`; arXiv:2011.11430. *Effort:* **M.**
 
-7. **Reference-swap critic hot-swap in the parallel engine.** — **EVALUATED 2026-06-05:
+7. ~~**Reference-swap critic hot-swap in the parallel engine.**~~ (decided, 1cffab5) — **EVALUATED 2026-06-05:
    WON'T IMPLEMENT (net-negative).** The proposal (from the generic "deepcopy-under-lock is
    an anti-pattern" guidance) does not hold here: `src/pits_mras/inference/parallel.py:153–157`
    deepcopies the critic under `_critic_lock` as a *deliberate, documented* choice, and the
@@ -136,7 +143,7 @@ are candidates, grouped by the three improvement axes.
 
 ### 2.3 Simplicities
 
-8. **Adaptive / causal loss weighting.**
+8. ~~**Adaptive / causal loss weighting.**~~ (done, v0.4.11)
    `src/pits_mras/config.py:75–93` hardcodes fixed `lambda_*`; `training/cotrain.py`
    additionally bakes in a literal `0.1` CBF weight; there is no adaptive weighting. Adopt
    causal time-weighting (near-free, purpose-built for time-dependent systems — the IRL loss
@@ -146,7 +153,7 @@ are candidates, grouped by the three improvement axes.
    *Sources:* causal training (arXiv:2203.07404); ReLoBRaLo (arXiv:2110.09813); RBA
    (arXiv:2307.00379). *Effort:* **S–M.** (Land #9 first.)
 
-9. **Decompose `cotraining_loop` and unify on the existing `TotalLoss` registry.**
+9. ~~**Decompose `cotraining_loop` and unify on the existing `TotalLoss` registry.**~~ (done, v0.4.10)
    `src/pits_mras/training/cotrain.py:87–360` is one ~270-line function that builds `L_total`
    inline, while `src/pits_mras/losses/__init__.py:61–87` already defines a `TotalLoss`
    registry that `cotrain` does not use. Extract composable phase functions (PITNN step /
@@ -155,7 +162,7 @@ are candidates, grouped by the three improvement axes.
    `src/pits_mras/models/attention.py:43–127`. Makes #8 a one-line drop-in.
    *Source:* loss-registry composition for research libraries. *Effort:* **M.**
 
-10. **Tooling / typing pass: Ruff + jaxtyping + fail-loud config validation.**
+10. ~~**Tooling / typing pass: Ruff + jaxtyping + fail-loud config validation.**~~ (done, v0.4.8)
     (a) Replace flake8 + black + isort with **Ruff** (check + format), keeping mypy;
     (b) add **jaxtyping** shape annotations on control-math signatures
     (`Float[Tensor, "batch state"]`) where silent shape bugs hide;
@@ -163,8 +170,9 @@ are candidates, grouped by the three improvement axes.
     keys** instead of silently ignoring them. *Source:* Ruff complements (does not replace)
     mypy; torchtyping is deprecated — use jaxtyping. *Effort:* **S.**
 
-**Suggested quick-win order** (impact ÷ effort): #4 → #10 → #3 → #5 → #8 → #7, with
-#1 → #6 → #2 as the larger capability arc, and #9 landed before #8.
+~~**Suggested quick-win order** (impact ÷ effort): #4 → #10 → #3 → #5 → #8 → #7, with
+#1 → #6 → #2 as the larger capability arc, and #9 landed before #8.~~ (all executed in the
+2026-06-05 sprint)
 
 ---
 
@@ -173,15 +181,15 @@ are candidates, grouped by the three improvement axes.
 > **✅ ALL CLOSED (2026-06-06 gap-closure sprint).** Every gap below was implemented and
 > released (v0.5.1 → v0.8.0). Kept here as a resolved record; see `../CHANGELOG.md` for detail.
 
-- **G8 — MIMO control input** — **RESOLVED v0.5.1.** The decoder now uses a true input-matrix
+- ~~**G8 — MIMO control input** — **RESOLVED v0.5.1.**~~ (done, v0.5.1) The decoder now uses a true input-matrix
   product `f_ctrl = B(x_p) @ u` (`B_net` emits `[batch, 2·n_q, control_dim]`); `control_dim=1`
   exactly preserved.
-- **Connection 5 (SAC / max-entropy RL)** — **RESOLVED v0.6.0.** `models/sac.py`
+- ~~**Connection 5 (SAC / max-entropy RL)** — **RESOLVED v0.6.0.**~~ (done, v0.6.0) `models/sac.py`
   (`GaussianPolicy`, `TwinQCritic`) + `training/sac.py` (`SACTrainer`, automatic entropy
   temperature).
-- **Connection 9 (TD-MPC2 / learned-model planning)** — **RESOLVED v0.7.0.** `models/tdmpc.py`
+- ~~**Connection 9 (TD-MPC2 / learned-model planning)** — **RESOLVED v0.7.0.**~~ (done, v0.7.0) `models/tdmpc.py`
   (`WorldModel` + `MPPIPlanner`) + `training/tdmpc.py` (`tdmpc_update`).
-- **G7 — `data/` module** — **RESOLVED v0.5.2** (source-tracking hotfix v0.5.3). `pits_mras.data`
+- ~~**G7 — `data/` module** — **RESOLVED v0.5.2** (source-tracking hotfix v0.5.3).~~ (done, v0.5.2) `pits_mras.data`
   (`TrajectoryDataset`, `generate_synthetic_trajectories`, `make_dataloader`); opt-in dataset
   path in `pretrain_pitnn`.
 

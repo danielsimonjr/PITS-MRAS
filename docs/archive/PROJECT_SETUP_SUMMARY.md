@@ -1,10 +1,12 @@
+> Archived 2026-12-28: completed (evidence: b686e43, initial project setup).
+
 # PITS-MRAS GitHub Project - Setup Complete ✅
 
 > **Historical snapshot (October 2025).** This records the *initial* project
 > setup (documentation + pseudocode, pre-implementation) at an old path. The
 > project has since been fully implemented and released. For
-> current state see [README.md](README.md), [CHANGELOG.md](CHANGELOG.md),
-> [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/architecture/](docs/architecture/).
+> current state see [README.md](../../README.md), [CHANGELOG.md](../../CHANGELOG.md),
+> [docs/ROADMAP.md](../ROADMAP.md), and [docs/architecture/](../architecture/).
 > Kept as a historical record; not updated to track the implementation.
 
 **Date:** October 12, 2025
@@ -182,7 +184,7 @@ The README includes:
 
 1. Line 13: Repository URL
    ```markdown
-   [![Documentation Status](https://img.shields.io/badge/docs-latest-brightgreen.svg)](./docs/)
+   [![Documentation Status](https://img.shields.io/badge/docs-latest-brightgreen.svg)](../)
    ```
 
 2. Lines throughout: Replace `yourusername` with your GitHub username

@@ -1,3 +1,5 @@
+> Archived 2026-12-28: completed (evidence: af30adf–957b71f, nine phases released; fbc5146, PCML).
+
 # PITS-MRAS: Complete Implementation Plan for Claude Code
 
 > **Handoff Document — Read This First**

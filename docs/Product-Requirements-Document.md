@@ -1,5 +1,14 @@
 # PITS-MRAS Product Requirements Document (PRD)
 
+> **Status note (2026-12-28).** Point-in-time draft (2025-10-12). The build these
+> requirements describe was implemented and released through v0.9.0 — see
+> [CHANGELOG.md](../CHANGELOG.md), [ROADMAP.md](ROADMAP.md), and
+> [architecture/](architecture/). The §9 acceptance criteria remain **open design
+> targets, not measured results** (example plants are illustrative, not
+> hardware-validated). This document is kept as the original requirements record;
+> [architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md) is the as-built
+> reference.
+
 **Physics-Informed Time-Series Model-Reference Adaptive Systems**
 **Version:** 1.0
 **Date:** October 12, 2025

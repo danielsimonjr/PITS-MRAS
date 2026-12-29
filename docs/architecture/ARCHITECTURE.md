@@ -2,7 +2,7 @@
 
 > Engineering blueprint distilled from the two source design documents:
 > - **Blueprint** — *Tightening the RL–Optimal-Control Unification in PITS-MRAS: A Mathematical and Architectural Blueprint* (12 pages).
-> - **Implementation Plan** — *PITS-MRAS: Complete Implementation Plan for Claude Code* (48 pages, §0–§14).
+> - **Implementation Plan** — *PITS-MRAS: Complete Implementation Plan for Claude Code* (48 pages, §0–§14). Now in [`../archive/`](../archive/) with its PDF; the Blueprint stays in `docs/`.
 >
 > Every major claim is annotated with a page marker pointing at the source `.txt`
 > page where it appears. `[BP PAGE N]` = Blueprint; `[IP PAGE N]` = Implementation
